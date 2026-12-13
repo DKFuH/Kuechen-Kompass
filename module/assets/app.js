@@ -18,7 +18,9 @@
       visitorId: String(config.visitorId || ''),
       initialState: config.initialState && typeof config.initialState === 'object' ? config.initialState : null,
       styleLinks: normalizeStyleLinks(config.styleLinks),
-      appointmentUrl: normalizeSitePath(config.appointmentUrl)
+      appointmentUrl: normalizeSitePath(config.appointmentUrl),
+      // Splittest-Variante erzwingen: Einbau-Konfiguration oder ?sf_gate=a|b (Abnahme/QA).
+      gateVariant: String(config.gateVariant || new URLSearchParams(window.location.search).get('sf_gate') || '')
     });
     const byId = id => appRoot.querySelector(`#${id}`);
 
@@ -214,6 +216,20 @@
     }
   };
   const styleQuestionIds = ['feeling', 'visual_language', 'palette', 'materials', 'handles'];
+  const gateCopy = {
+    a: {
+      eyebrow: 'Deine Stilrichtung ist bereit',
+      title: 'Stilrichtung speichern und direkt ansehen',
+      lead: 'Trag deine E-Mail-Adresse ein. Nach deiner Bestätigung bekommst du einen persönlichen Link, mit dem du später genau hier weitermachst.',
+      button: 'Stilrichtung anzeigen'
+    },
+    b: {
+      eyebrow: 'Deine Stilrichtung',
+      title: 'Was diesen Stil in deiner Küche ausmacht',
+      lead: 'Trag deine E-Mail-Adresse ein. Dann siehst du, worauf es bei Farben, Materialien und Planung ankommt – und bekommst nach deiner Bestätigung einen persönlichen Link, mit dem du später genau hier weitermachst.',
+      button: 'Stilhinweise anzeigen'
+    }
+  };
   const planningSectionIds = ['space', 'everyday', 'technik', 'framework'];
 
   const state = {
@@ -232,7 +248,8 @@
     pendingResult: null,
     gateEmail: '',
     serviceArea: '',
-    callbackRequested: false
+    callbackRequested: false,
+    gateVariant: ''
   };
 
   state.visitorId = /^[A-Za-z0-9._:-]{8,128}$/.test(String(settings.visitorId || '')) ? String(settings.visitorId) : '';
@@ -261,6 +278,16 @@
     state.planningFinished = state.current === questions.length - 1 || planningComplete();
   }
 
+  /* Gate-Splittest (2026-12-13): A = heutiges Gate (Stil verdeckt), B = Stilname und Bild sichtbar,
+     Details gegen E-Mail. Zuteilung je Besuch im Speicher, kein Cookie/Storage. Die Einbauseite kann
+     eine Variante erzwingen (settings.gateVariant, z. B. für Tests); sonst 50/50. */
+  function assignGateVariant() {
+    if (state.gateVariant) return state.gateVariant;
+    const forced = String(settings.gateVariant || '').toLowerCase();
+    state.gateVariant = ['a', 'b'].includes(forced) ? forced : (Math.random() < 0.5 ? 'a' : 'b');
+    return state.gateVariant;
+  }
+
   const views = [...appRoot.querySelectorAll('[data-view]')];
   const journey = byId('journey');
   const answersEl = byId('answers');
@@ -282,7 +309,10 @@
   showView(state.started ? (state.submitted ? 'success' : 'quiz') : 'intro');
   if (state.submitted) renderSuccess(state.deliveryPending);
   if (state.started && !state.submitted) {
-    if (settings.initialState && profileComplete()) showResult();
+    // Fortsetzungslink: Das Gate ist mit der gespeicherten E-Mail bestanden. Steht der Stand noch beim
+    // Gate (letzte Bildfrage, alle Bildfragen beantwortet), direkt das Zwischenergebnis zeigen statt
+    // die letzte Bildfrage erneut; in den Projektfragen geht es an der gespeicherten Frage weiter.
+    if (settings.initialState && (profileComplete() || resumedAtGate())) showResult();
     else renderQuestion();
   }
   // Startbildschirm: erste Frage erst nach dem Seitenaufbau vorladen, um LCP nicht zu bremsen.
@@ -385,6 +415,8 @@
     state.current = 0;
     save();
     reportEmbedEvent('start');
+    const variant = assignGateVariant();
+    reportEmbedEvent('step', { tool_id: 'stilfinder', step: `gate_variant_${variant}` }, `step_gate_variant_${variant}`);
     showView('quiz');
     renderQuestion();
   }
@@ -414,7 +446,7 @@
     byId('questionHelp').textContent = q.help || '';
     selectionMessage.textContent = '';
     selectionMessage.classList.remove('is-confirm');
-    answersEl.innerHTML = '';
+    answersEl.replaceChildren();
     answersEl.className = q.type === 'text' ? 'text-grid' : 'answer-grid';
     if (q.type === 'text') {
       renderTextField(q);
@@ -617,6 +649,12 @@
     revealResult(result);
   }
 
+  function resumedAtGate() {
+    const lastStyleIndex = questions.findIndex(q => q.id === styleQuestionIds[styleQuestionIds.length - 1]);
+    return state.current <= lastStyleIndex
+      && styleQuestionIds.every(id => (state.answers[id] || []).length > 0);
+  }
+
   /* Hard gate: the style result is shown only against e-mail and marketing consent. Without a save endpoint nothing can be stored, so nothing is locked. */
   function gateRequired() {
     return Boolean(settings.progressSaveUrl) && !state.resultUnlocked;
@@ -624,6 +662,8 @@
 
   function showHardGate() {
     byId('resultContent').classList.add('hidden');
+    const variant = assignGateVariant();
+    applyGateVariant(variant);
     // Unscharfes Stilbild als Vorschau: zeigt, dass das Ergebnis fertig ist, ohne es zu verraten.
     const teaser = byId('hardGateTeaser');
     const pending = state.pendingResult;
@@ -638,7 +678,28 @@
     byId('hardGate').classList.remove('hidden');
     byId('hardGateError').textContent = '';
     reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_shown' }, 'step_result_gate_shown');
+    reportEmbedEvent('step', { tool_id: 'stilfinder', step: `result_gate_shown_${variant}` }, `step_result_gate_shown_${variant}`);
     scrollToModule();
+  }
+
+  /* Variante B zeigt Stilname und scharfes Bild schon am Gate; Stilanteile, Hinweise,
+     Moodboard und Fortsetzungslink bleiben hinter der E-Mail. Texte vorläufig (GPT-Freigabe offen). */
+  function applyGateVariant(variant) {
+    const gate = byId('hardGate');
+    const styleName = byId('hardGateStyleName');
+    const pending = state.pendingResult;
+    const revealed = variant === 'b' && pending && styleCopy[pending.primary];
+    gate.classList.toggle('is-variant-b', Boolean(revealed));
+    gate.dataset.variant = variant;
+    if (styleName) {
+      styleName.textContent = revealed ? styleCopy[pending.primary].label : '';
+      styleName.classList.toggle('hidden', !revealed);
+    }
+    const copy = revealed ? gateCopy.b : gateCopy.a;
+    byId('hardGateEyebrow').textContent = copy.eyebrow;
+    byId('hardGateTitle').textContent = copy.title;
+    byId('hardGateLead').textContent = copy.lead;
+    byId('hardGateSubmit').textContent = copy.button;
   }
 
   async function submitHardGate(event) {
@@ -673,6 +734,7 @@
           details: state.details,
           skipped: state.skipped,
           result_primary: result.primary,
+          gate_variant: state.gateVariant,
           source: state.source,
           campaign: state.campaign,
           visitor_id: state.visitorId
@@ -684,6 +746,9 @@
         state.gateEmail = email;
         byId('hardGate').classList.add('hidden');
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_passed' }, 'step_result_gate_passed');
+        if (state.gateVariant) {
+          reportEmbedEvent('step', { tool_id: 'stilfinder', step: `result_gate_passed_${state.gateVariant}` }, `step_result_gate_passed_${state.gateVariant}`);
+        }
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'mailserie_optin' }, 'step_mailserie_optin');
         reportEmbedEvent('progress_save', { result: result.primary, event_id: body.request_id });
         revealResult(result);
@@ -734,9 +799,9 @@
     renderProfileSave();
   }
 
-  /* Saving happens at the gate; afterwards the result only confirms that the link was sent. */
+  /* Saving happens at the gate; afterwards the result only confirms that the link was sent. Hidden on resume (no gateEmail): that visitor has already confirmed. */
   function renderProfileSave() {
-    byId('profileSave').classList.toggle('hidden', !state.resultUnlocked || profileComplete());
+    byId('profileSave').classList.toggle('hidden', !state.resultUnlocked || !state.gateEmail || profileComplete());
   }
 
   /* Bis 15.000 € bietet das Ergebnis kein Erstgespräch an (Entscheidung Daniel 2026-11-15);
@@ -1308,10 +1373,17 @@
     const callbackRequested = phone !== '';
     if (callbackRequested && !/^\+?[0-9 ()/.-]{7,60}$/.test(phone)) {
       error.textContent = 'Bitte prüfe deine Telefonnummer oder lass das Feld leer.';
+      reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'lead_form_invalid_phone' }, 'step_lead_form_invalid_phone');
       form.elements.phone.focus();
       return;
     }
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity()) {
+      /* Zweites Leck (Formular angeklickt → nicht abgeschickt): welches Pflichtfeld bremst? */
+      const invalid = [...form.elements].find(field => field.willValidate && !field.validity.valid);
+      const name = String(invalid?.name || 'unknown').replace(/[^a-z_]/gi, '').slice(0, 20) || 'unknown';
+      reportEmbedEvent('step', { tool_id: 'stilfinder', step: `lead_form_invalid_${name}` }, `step_lead_form_invalid_${name}`);
+      return;
+    }
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     submit.textContent = 'Wird übermittelt …';
@@ -1389,10 +1461,10 @@
   }
 
   function renderJourney(forceSection) {
-    if (!state.started) { journey.innerHTML = ''; return; }
+    if (!state.started) { journey.replaceChildren(); return; }
     const currentSection = forceSection || questions[state.current]?.section || 'result';
     const currentIndex = sections.findIndex(s => s.id === currentSection);
-    journey.innerHTML = '';
+    journey.replaceChildren();
     sections.forEach((section, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';

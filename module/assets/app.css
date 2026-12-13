@@ -253,6 +253,8 @@
 .kk-stilfinder .hard-gate__note { margin: 14px 0 0; font-size: 13px; }
 .kk-stilfinder .hard-gate { overflow: hidden; }
 .kk-stilfinder .hard-gate__teaser { height: 140px; margin: -32px -30px 22px; background: var(--sand) center / cover no-repeat; filter: blur(14px) saturate(1.05); transform: scale(1.08); }
+.kk-stilfinder .hard-gate.is-variant-b .hard-gate__teaser { height: 200px; filter: none; transform: none; }
+.kk-stilfinder .hard-gate__style { margin: 4px 0 0; font-family: var(--font-editorial); font-size: clamp(30px, 6vw, 40px); line-height: 1.05; color: var(--accent-dark); }
 .kk-stilfinder .budget-note h3 { font-size: 22px; margin: 8px 0 10px; }
 .kk-stilfinder .budget-note p { color: var(--muted); max-width: 680px; }
 .kk-stilfinder .budget-note .text-button { margin-top: 6px; }

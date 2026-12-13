@@ -63,23 +63,24 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
         <section class="result panel hidden" data-view="result">
             <div id="hardGate" class="hard-gate hidden">
                 <div id="hardGateTeaser" class="hard-gate__teaser" aria-hidden="true"></div>
-                <span class="eyebrow">Deine Stilrichtung ist bereit</span>
+                <span class="eyebrow" id="hardGateEyebrow">Deine Stilrichtung ist bereit</span>
+                <p id="hardGateStyleName" class="hard-gate__style hidden"></p>
                 <h2 id="hardGateTitle" tabindex="-1">Stilrichtung speichern und direkt ansehen</h2>
-                <p>Trag deine E-Mail-Adresse ein. Du bekommst einen persönlichen Link, mit dem du später genau hier weitermachst.</p>
+                <p id="hardGateLead">Trag deine E-Mail-Adresse ein. Nach deiner Bestätigung bekommst du einen persönlichen Link, mit dem du später genau hier weitermachst.</p>
                 <form id="hardGateForm" class="profile-save__form" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($stilfinderCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
                     <label for="hardGateEmail">E-Mail-Adresse</label>
                     <input id="hardGateEmail" name="email" type="email" required placeholder="deine@email.de" autocomplete="email" data-matomo-mask>
-                    <label class="check-label"><input name="marketing_consent" type="checkbox" required> <span>Mit der Anforderung meines Stilprofils willige ich ein, dass Klas Küchen® mir einen persönlichen Link sowie Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet. Ich kann mich jederzeit wieder abmelden. Weitere Hinweise finde ich in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</span></label>
-                    <button class="primary-button" type="submit">Stilrichtung anzeigen</button>
+                    <label class="check-label"><input name="marketing_consent" type="checkbox" required> <span>Mit der Anforderung meiner Stilrichtung willige ich ein, dass Klas Küchen® mir einen persönlichen Link sowie Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet: nach meiner Bestätigung bis zu vier E-Mails zu meinem Stilprofil innerhalb von sieben Tagen, ausgewählt nach meinen Stilfinder-Angaben (Stil, Zeitraum, Budget), danach den Newsletter in unregelmäßigen Abständen. Ich kann mich jederzeit über den Abmeldelink in jeder E-Mail wieder abmelden. Weitere Hinweise finde ich in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</span></label>
+                    <button class="primary-button" id="hardGateSubmit" type="submit">Stilrichtung anzeigen</button>
                     <p id="hardGateError" class="form-error" role="alert"></p>
                 </form>
-                <p class="hard-gate__note">Dein Ergebnis erscheint direkt nach dem Absenden. Newsletter und weitere E-Mails starten erst nach deiner Bestätigung.</p>
+                <p class="hard-gate__note">Dein Ergebnis erscheint direkt nach dem Absenden. Den Link zum Weitermachen und die Tipps zu deinem Stil schicken wir dir, sobald du deine Adresse in unserer E-Mail bestätigt hast.</p>
             </div>
             <div id="resultContent" class="hidden">
                 <section class="profile-save hidden" id="profileSave">
-                    <p id="profileSaveSuccess" class="profile-save__success" role="status">Gespeichert: Den Link zum Weitermachen haben wir dir per E-Mail geschickt.</p>
+                    <p id="profileSaveSuccess" class="profile-save__success" role="status">Gespeichert. Bitte bestätige noch deine Adresse in der E-Mail, die wir dir gerade geschickt haben. Danach bekommst du den Link zum Weitermachen.</p>
                 </section>
                 <div class="result-header">
                     <div>
