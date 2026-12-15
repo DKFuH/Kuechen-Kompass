@@ -348,7 +348,20 @@
     gateForm.elements.email.addEventListener('focus', () => {
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_email_focus' }, 'step_result_gate_email_focus');
     });
+    /* Hinweise verschwinden, sobald das Feld passt. */
+    gateForm.elements.email.addEventListener('input', event => {
+      const email = event.currentTarget;
+      if (!email.classList.contains('is-invalid') || !email.value.trim() || !email.validity.valid) return;
+      setGateHint(email, 'hardGateEmailHint', '');
+      byId('hardGateError').textContent = gateForm.elements.marketing_consent.checked
+        ? ''
+        : 'Fast geschafft: Setz oben noch das Häkchen, dann siehst du deine Stilrichtung.';
+    });
     gateForm.elements.marketing_consent.addEventListener('change', event => {
+      if (event.currentTarget.checked) {
+        setGateHint(event.currentTarget, 'hardGateConsentHint', '', byId('hardGateConsentLabel'));
+        if (!gateForm.elements.email.classList.contains('is-invalid')) byId('hardGateError').textContent = '';
+      }
       if (!event.currentTarget.checked) return;
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_consent_checked' }, 'step_result_gate_consent_checked');
     });
@@ -702,14 +715,49 @@
     byId('hardGateSubmit').textContent = copy.button;
   }
 
+  /* Eigene, sichtbare Hinweise statt Browser-Fehlerblase: Im Instagram-/Facebook-
+     Browser erscheint die Blase oft nicht, dann wirkte der Knopf wie ohne Funktion. */
+  function setGateHint(field, hintId, message, highlight) {
+    const hint = byId(hintId);
+    if (hint) hint.textContent = message;
+    (highlight || field).classList.toggle('is-invalid', Boolean(message));
+    field.setAttribute('aria-invalid', message ? 'true' : 'false');
+  }
+
+  function validateHardGate(form) {
+    const email = form.elements.email;
+    const consent = form.elements.marketing_consent;
+    const consentLabel = byId('hardGateConsentLabel');
+    email.value = email.value.trim();
+    const emailMessage = !email.value
+      ? 'Bitte trag hier deine E-Mail-Adresse ein.'
+      : !email.validity.valid
+        ? 'Bitte prüf deine E-Mail-Adresse, zum Beispiel name@beispiel.de.'
+        : '';
+    const consentMessage = consent.checked ? '' : 'Bitte setz hier noch das Häkchen.';
+    setGateHint(email, 'hardGateEmailHint', emailMessage);
+    setGateHint(consent, 'hardGateConsentHint', consentMessage, consentLabel);
+    if (!emailMessage && !consentMessage) {
+      byId('hardGateError').textContent = '';
+      return '';
+    }
+    byId('hardGateError').textContent = emailMessage
+      ? 'Fast geschafft: Trag oben deine E-Mail-Adresse ein, dann siehst du deine Stilrichtung.'
+      : 'Fast geschafft: Setz oben noch das Häkchen, dann siehst du deine Stilrichtung.';
+    const target = emailMessage ? email : consentLabel || consent;
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (emailMessage) email.focus({ preventScroll: true });
+    return emailMessage ? 'email' : 'consent';
+  }
+
   async function submitHardGate(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const error = byId('hardGateError');
     error.textContent = '';
     reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_submit' }, 'step_result_gate_submit');
-    if (!form.reportValidity()) {
-      const missing = !form.elements.email.validity.valid ? 'email' : 'consent';
+    const missing = validateHardGate(form);
+    if (missing) {
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: `result_gate_invalid_${missing}` }, `step_result_gate_invalid_${missing}`);
       return;
     }

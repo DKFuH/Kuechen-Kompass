@@ -289,6 +289,12 @@
 .kk-stilfinder .check-label span { color: inherit; }
 .kk-stilfinder .honeypot { position: absolute; left: -10000px; }
 .kk-stilfinder .form-error { min-height: 1.4em; color: var(--error); margin: 0; font-size: 13px; font-weight: 700; }
+.kk-stilfinder .profile-save__form > .form-error { color: var(--error); margin-bottom: 0; }
+.kk-stilfinder .profile-save__form > .hard-gate__hint { min-height: 0; margin: 4px 0 0; font-size: 14px; }
+.kk-stilfinder .hard-gate__hint:empty { display: none; }
+.kk-stilfinder .hard-gate input.is-invalid { border: 2px solid var(--error); background: color-mix(in srgb, var(--error) 6%, var(--surface)); }
+.kk-stilfinder .hard-gate .check-label.is-invalid { outline: 2px solid var(--error); outline-offset: 6px; border-radius: var(--radius-md); }
+.kk-stilfinder #hardGateError { font-size: 15px; margin-top: 10px; }
 
 .kk-stilfinder .success { text-align: center; display: grid; place-content: center; }
 .kk-stilfinder .success p { color: var(--muted); }
