@@ -72,26 +72,29 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
                 </div>
                 <div id="saveOfferGateSlot">
                     <details id="saveOffer" class="save-offer">
-                        <summary>Mit E-Mail kannst du zwischenspeichern und erhältst vier Mails mit Tipps zu deinem Stil.</summary>
+                        <summary>Dein Stilprofil als PDF per E-Mail – mit Link zum Weitermachen.</summary>
                         <form id="hardGateForm" class="profile-save__form" novalidate>
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($stilfinderCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                             <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
                             <label for="hardGateEmail">E-Mail-Adresse</label>
                             <input id="hardGateEmail" name="email" type="email" required placeholder="deine@email.de" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="hardGateEmailHint" data-matomo-mask>
                             <p id="hardGateEmailHint" class="form-error hard-gate__hint" aria-live="polite"></p>
-                            <label class="check-label" id="hardGateConsentLabel"><input name="marketing_consent" type="checkbox" required aria-describedby="hardGateConsentHint"> <span>Mit dem Speichern meines Stilprofils willige ich ein, dass Klas Küchen® mir einen persönlichen Link zum Weitermachen sowie Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet: nach meiner Bestätigung bis zu vier E-Mails zu meinem Stilprofil innerhalb von sieben Tagen, ausgewählt nach meinen Stilfinder-Angaben (Stil, Zeitraum, Budget), danach den Newsletter in unregelmäßigen Abständen. Ich kann mich jederzeit über den Abmeldelink in jeder E-Mail wieder abmelden. Weitere Hinweise finde ich in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</span></label>
-                            <p id="hardGateConsentHint" class="form-error hard-gate__hint" aria-live="polite"></p>
-                            <button class="primary-button" id="hardGateSubmit" type="submit">Zwischenspeichern</button>
+                            <label class="check-label check-label--optional" id="hardGateConsentLabel"><input name="marketing_consent" type="checkbox"> <span><strong>Freiwillig:</strong> Ich möchte zusätzlich Tipps zu meinem Stil. Dafür willige ich ein, dass Klas Küchen® mir Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet: nach meiner Bestätigung bis zu vier E-Mails zu meinem Stilprofil innerhalb von sieben Tagen, ausgewählt nach meinen Stilfinder-Angaben (Stil, Zeitraum, Budget), danach den Newsletter in unregelmäßigen Abständen. Ich kann mich jederzeit über den Abmeldelink in jeder E-Mail wieder abmelden.</span></label>
+                            <button class="primary-button" id="hardGateSubmit" type="submit">PDF zusenden</button>
                             <p id="hardGateError" class="form-error" role="alert"></p>
                         </form>
-                        <p class="hard-gate__note">Freiwillig – dein Ergebnis siehst du auch ohne E-Mail. Den Link zum Weitermachen und die Tipps zu deinem Stil schicken wir dir, sobald du deine Adresse in unserer E-Mail bestätigt hast.</p>
+                        <p class="hard-gate__note">Wir schicken dir dein Stilprofil an diese Adresse, mit deinem persönlichen Link zum Weitermachen. Ohne Häkchen bekommst du nur diese eine Mail. Mehr in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</p>
                     </details>
                 </div>
             </div>
             <div id="resultContent" class="hidden">
                 <section class="profile-save hidden" id="profileSave">
                     <div id="saveOfferResultSlot"></div>
-                    <p id="profileSaveSuccess" class="profile-save__success" role="status">Gespeichert. Bitte bestätige noch deine Adresse in der E-Mail, die wir dir gerade geschickt haben. Danach bekommst du den Link zum Weitermachen.</p>
+                    <div id="profileSaveDone" class="profile-save__done">
+                        <p id="profileSaveSuccess" class="profile-save__success" role="status"></p>
+                        <button class="secondary-button hidden" id="profileResendButton" type="button">Vollständiges Profil als PDF senden</button>
+                        <p id="profileResendError" class="form-error" role="alert"></p>
+                    </div>
                 </section>
                 <div class="result-header">
                     <div>
@@ -224,13 +227,13 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
 
     <dialog id="saveDialog" class="save-dialog" aria-labelledby="saveDialogTitle">
         <div class="save-dialog__head">
-            <h2 id="saveDialogTitle">Stilprofil zwischenspeichern</h2>
+            <h2 id="saveDialogTitle">Stilprofil als PDF per E-Mail</h2>
             <button class="save-dialog__close" id="saveDialogClose" type="button" aria-label="Fenster schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
-        <p class="save-dialog__lead">Du bekommst einen Link, mit dem du genau hier weitermachst, und vier Mails mit Tipps zu deinem Stil.</p>
+        <p class="save-dialog__lead">Dein Stil mit Farb- und Materialwelt zum Aufheben, dazu der Link, mit dem du genau hier weitermachst.</p>
         <div id="saveOfferDialogSlot"></div>
         <div id="saveDialogDone" class="hidden">
-            <p class="profile-save__success" role="status">Gespeichert. Bitte bestätige noch deine Adresse in der E-Mail, die wir dir gerade geschickt haben. Danach bekommst du den Link zum Weitermachen.</p>
+            <p class="profile-save__success" id="saveDialogDoneText" role="status"></p>
             <button class="primary-button" id="saveDialogContinue" type="button">Weiter</button>
         </div>
     </dialog>

@@ -247,6 +247,11 @@
 .kk-stilfinder .profile-save__form > p { margin-bottom: 18px; }
 .kk-stilfinder .profile-save__form .primary-button { margin-top: 8px; }
 .kk-stilfinder .profile-save__success { margin: 0; color: var(--accent-dark); font-weight: 700; }
+.kk-stilfinder .profile-save__done .secondary-button { margin-top: 14px; }
+.kk-stilfinder .profile-save__done .form-error:empty { display: none; }
+/* Tipp-Mails: freiwillig und kleiner gesetzt als die Pflichtangabe (Variante A, 2026-12-16). */
+.kk-stilfinder .check-label--optional { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.kk-stilfinder .check-label--optional strong { color: var(--ink); }
 .kk-stilfinder .hard-gate { max-width: 680px; margin: 0 auto; padding: 32px 30px; border-radius: var(--radius-xl); background: var(--surface); border: 1px solid var(--line); }
 .kk-stilfinder .hard-gate h2 { margin: 6px 0 12px; }
 .kk-stilfinder .hard-gate > p { color: var(--muted); }

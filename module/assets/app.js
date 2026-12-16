@@ -231,6 +231,9 @@
     planningFinished: false,
     pendingResult: null,
     gateEmail: '',
+    marketingRequested: false,
+    pdfPartial: false,
+    pdfResent: false,
     serviceArea: '',
     callbackRequested: false,
     choiceMade: false
@@ -348,18 +351,14 @@
       const email = event.currentTarget;
       if (!email.classList.contains('is-invalid') || !email.value.trim() || !email.validity.valid) return;
       setGateHint(email, 'hardGateEmailHint', '');
-      byId('hardGateError').textContent = gateForm.elements.marketing_consent.checked
-        ? ''
-        : 'Fast geschafft: Setz oben noch das Häkchen, dann speichern wir dein Profil.';
+      byId('hardGateError').textContent = '';
     });
+    /* Das Häkchen für die Tipp-Mails ist freiwillig (Variante A, Daniel 2026-12-16); gemessen wird nur, wer es setzt. */
     gateForm.elements.marketing_consent.addEventListener('change', event => {
-      if (event.currentTarget.checked) {
-        setGateHint(event.currentTarget, 'hardGateConsentHint', '', byId('hardGateConsentLabel'));
-        if (!gateForm.elements.email.classList.contains('is-invalid')) byId('hardGateError').textContent = '';
-      }
       if (!event.currentTarget.checked) return;
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_consent_checked' }, 'step_result_gate_consent_checked');
     });
+    byId('profileResendButton').addEventListener('click', resendCompleteProfile);
   }
 
   function normalizeSitePath(value) {
@@ -430,7 +429,7 @@
   function restart() {
     if (!confirm('Möchtest du alle bisherigen Antworten löschen und neu beginnen?')) return;
     cancelAutoAdvance();
-    Object.assign(state, { started: false, current: 0, answers: {}, details: {}, skipped: [], submitted: false, deliveryPending: false, resultUnlocked: false, planningFinished: false, pendingResult: null, gateEmail: '', serviceArea: '', choiceMade: false });
+    Object.assign(state, { started: false, current: 0, answers: {}, details: {}, skipped: [], submitted: false, deliveryPending: false, resultUnlocked: false, planningFinished: false, pendingResult: null, gateEmail: '', marketingRequested: false, pdfPartial: false, pdfResent: false, serviceArea: '', choiceMade: false });
     byId('saveOfferGateSlot').appendChild(byId('saveOffer'));
     announceSaveState();
     renderJourney();
@@ -751,28 +750,80 @@
 
   function validateHardGate(form) {
     const email = form.elements.email;
-    const consent = form.elements.marketing_consent;
-    const consentLabel = byId('hardGateConsentLabel');
     email.value = email.value.trim();
     const emailMessage = !email.value
       ? 'Bitte trag hier deine E-Mail-Adresse ein.'
       : !email.validity.valid
         ? 'Bitte prüf deine E-Mail-Adresse, zum Beispiel name@beispiel.de.'
         : '';
-    const consentMessage = consent.checked ? '' : 'Bitte setz hier noch das Häkchen.';
     setGateHint(email, 'hardGateEmailHint', emailMessage);
-    setGateHint(consent, 'hardGateConsentHint', consentMessage, consentLabel);
-    if (!emailMessage && !consentMessage) {
+    if (!emailMessage) {
       byId('hardGateError').textContent = '';
       return '';
     }
-    byId('hardGateError').textContent = emailMessage
-      ? 'Fast geschafft: Trag oben deine E-Mail-Adresse ein, dann speichern wir dein Profil.'
-      : 'Fast geschafft: Setz oben noch das Häkchen, dann speichern wir dein Profil.';
-    const target = emailMessage ? email : consentLabel || consent;
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (emailMessage) email.focus({ preventScroll: true });
-    return emailMessage ? 'email' : 'consent';
+    byId('hardGateError').textContent = 'Fast geschafft: Trag oben deine E-Mail-Adresse ein, dann schicken wir dir das PDF.';
+    email.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    email.focus({ preventScroll: true });
+    return 'email';
+  }
+
+  /* Stilprofil als PDF (Variante A, Daniel 2026-12-16): Der Server baut das PDF aus den Antworten und
+     schickt es sofort; die Tipp-Mails starten nur mit Häkchen und erst nach dem DOI. */
+  async function requestProfilePdf(email, marketingConsent, csrfToken, website) {
+    const result = state.pendingResult || calculateResult();
+    const response = await fetch(settings.progressSaveUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        csrf_token: csrfToken,
+        website,
+        email,
+        consent: true,
+        marketing_consent: marketingConsent,
+        current_step: questions[state.current]?.id || '',
+        answers: state.answers,
+        details: state.details,
+        skipped: state.skipped,
+        result_primary: result.primary,
+        source: state.source,
+        campaign: state.campaign,
+        visitor_id: state.visitorId
+      })
+    });
+    const body = await response.json().catch(() => ({ ok: false }));
+    return { ok: response.ok && body.ok && body.pdf === 'sent', body, result };
+  }
+
+  function pdfSentText(withDoi = true) {
+    const address = state.gateEmail ? ` an ${state.gateEmail}` : '';
+    const doi = withDoi && state.marketingRequested
+      ? ' Für die Tipp-Mails kommt zusätzlich eine Bestätigungsmail. Die Tipps starten erst, wenn du dort bestätigst.'
+      : '';
+    return `Ist unterwegs: Dein Stilprofil kommt in den nächsten Minuten als PDF${address}. Falls nicht, schau bitte im Spam-Ordner nach.${doi}`;
+  }
+
+  async function resendCompleteProfile() {
+    const button = byId('profileResendButton');
+    const error = byId('profileResendError');
+    error.textContent = '';
+    button.disabled = true;
+    try {
+      const form = byId('hardGateForm');
+      const { ok, body } = await requestProfilePdf(state.gateEmail, false, form.elements.csrf_token.value, '');
+      if (ok) {
+        state.pdfPartial = false;
+        state.pdfResent = true;
+        reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'pdf_resend_complete' }, 'step_pdf_resend_complete');
+        renderProfileSave();
+      } else {
+        error.textContent = body && body.message ? body.message : 'Das PDF konnte gerade nicht verschickt werden. Bitte versuch es in ein paar Minuten noch einmal.';
+      }
+    } catch (e) {
+      error.textContent = 'Das PDF konnte gerade nicht verschickt werden. Bitte versuch es in ein paar Minuten noch einmal.';
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function submitHardGate(event) {
@@ -790,41 +841,24 @@
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     const email = form.elements.email.value;
-    const result = state.pendingResult || calculateResult();
+    const marketingConsent = Boolean(form.elements.marketing_consent.checked);
     try {
-      const response = await fetch(settings.progressSaveUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          csrf_token: form.elements.csrf_token.value,
-          website: form.elements.website.value,
-          email,
-          consent: true,
-          marketing_consent: Boolean(form.elements.marketing_consent.checked),
-          current_step: questions[state.current]?.id || '',
-          answers: state.answers,
-          details: state.details,
-          skipped: state.skipped,
-          result_primary: result.primary,
-          source: state.source,
-          campaign: state.campaign,
-          visitor_id: state.visitorId
-        })
-      });
-      const body = await response.json().catch(() => ({ ok: false }));
-      if (response.ok && body.ok) {
+      const { ok, body, result } = await requestProfilePdf(email, marketingConsent, form.elements.csrf_token.value, form.elements.website.value);
+      if (ok) {
         const fromDialog = byId('saveDialog').open;
         state.resultUnlocked = true;
         state.choiceMade = true;
         state.gateEmail = email;
+        state.marketingRequested = marketingConsent;
+        state.pdfPartial = !profileComplete();
         announceSaveState();
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_passed' }, 'step_result_gate_passed');
-        reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'mailserie_optin' }, 'step_mailserie_optin');
+        if (marketingConsent) reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'mailserie_optin' }, 'step_mailserie_optin');
         reportEmbedEvent('progress_save', { result: result.primary, event_id: body.request_id });
         if (fromDialog) {
-          // Aus der Leiste gespeichert: Bestätigung im Fenster, der Besucher bleibt, wo er war.
+          // Aus der Leiste angefordert: Bestätigung im Fenster, der Besucher bleibt, wo er war.
           byId('saveOfferDialogSlot').classList.add('hidden');
+          byId('saveDialogDoneText').textContent = pdfSentText();
           byId('saveDialogDone').classList.remove('hidden');
           byId('saveDialogContinue').focus();
           if (!byId('resultContent').classList.contains('hidden')) revealResult(result);
@@ -835,11 +869,11 @@
           scrollToModule();
         }
       } else {
-        error.textContent = body && body.message ? body.message : 'Das Profil konnte gerade nicht gespeichert werden. Bitte versuche es noch einmal.';
+        error.textContent = body && body.message ? body.message : 'Das PDF konnte gerade nicht verschickt werden. Bitte versuch es in ein paar Minuten noch einmal.';
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_save_failed' }, 'step_result_save_failed');
       }
     } catch (e) {
-      error.textContent = 'Das Profil konnte gerade nicht gespeichert werden. Bitte versuche es noch einmal.';
+      error.textContent = 'Das PDF konnte gerade nicht verschickt werden. Bitte versuch es in ein paar Minuten noch einmal.';
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_save_failed' }, 'step_result_save_failed');
     } finally {
       submit.disabled = false;
@@ -880,19 +914,25 @@
     renderProfileSave();
   }
 
-  /* Ohne Speicherung zeigt das Ergebnis das freiwillige Speicherangebot (derselbe Formularknoten wie
-     an der Auswahl, damit es nur ein Formular gibt). Nach dem Speichern nur die Bestätigung; beim
-     Fortsetzungslink (resultUnlocked ohne gateEmail) hat der Besucher schon bestätigt. */
+  /* Ohne PDF-Anforderung zeigt das Ergebnis das Angebot „Stilprofil als PDF per E-Mail“ (derselbe
+     Formularknoten wie an der Auswahl, damit es nur ein Formular gibt). Danach nur die Bestätigung;
+     wer das PDF vor den Projektfragen angefordert hat, kann das vollständige Profil nachfordern.
+     Beim Fortsetzungslink (resultUnlocked ohne gateEmail) ist die Adresse schon bekannt. */
   function renderProfileSave() {
     const offer = Boolean(settings.progressSaveUrl) && !state.resultUnlocked;
     const confirmed = state.resultUnlocked && Boolean(state.gateEmail);
+    const resend = confirmed && state.pdfPartial && profileComplete();
     if (offer) byId('saveOfferResultSlot').appendChild(byId('saveOffer'));
     byId('saveOfferResultSlot').classList.toggle('hidden', !offer);
-    byId('profileSaveSuccess').classList.toggle('hidden', !confirmed);
+    byId('profileSaveDone').classList.toggle('hidden', !confirmed);
+    byId('profileSaveSuccess').textContent = resend
+      ? 'Dein Profil ist jetzt vollständig. Das PDF, das du vorhin bekommen hast, zeigt noch nur deinen Stil.'
+      : confirmed ? pdfSentText(!state.pdfResent) : '';
+    byId('profileResendButton').classList.toggle('hidden', !resend);
     byId('profileSave').classList.toggle('hidden', !offer && !confirmed);
-    byId('budgetNoteMail').textContent = state.resultUnlocked
+    byId('budgetNoteMail').textContent = state.marketingRequested
       ? 'Planungstipps dazu bekommst du per E-Mail, sobald du deine Adresse über den Link in der Bestätigungsmail bestätigt hast.'
-      : 'Planungstipps dazu bekommst du per E-Mail, wenn du dein Profil oben zwischenspeicherst.';
+      : 'Planungstipps dazu bekommst du per E-Mail, wenn du beim PDF-Versand oben das Häkchen für die Tipp-Mails setzt.';
   }
 
   /* Bis 15.000 € bietet das Ergebnis kein Erstgespräch an (Entscheidung Daniel 2026-11-15);
