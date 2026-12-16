@@ -64,24 +64,33 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
             <div id="hardGate" class="hard-gate hidden">
                 <div id="hardGateTeaser" class="hard-gate__teaser" aria-hidden="true"></div>
                 <span class="eyebrow" id="hardGateEyebrow">Deine Stilrichtung ist bereit</span>
-                <p id="hardGateStyleName" class="hard-gate__style hidden"></p>
-                <h2 id="hardGateTitle" tabindex="-1">Stilrichtung speichern und direkt ansehen</h2>
-                <p id="hardGateLead">Trag deine E-Mail-Adresse ein. Nach deiner Bestätigung bekommst du einen persönlichen Link, mit dem du später genau hier weitermachst.</p>
-                <form id="hardGateForm" class="profile-save__form" novalidate>
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($stilfinderCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                    <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-                    <label for="hardGateEmail">E-Mail-Adresse</label>
-                    <input id="hardGateEmail" name="email" type="email" required placeholder="deine@email.de" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="hardGateEmailHint" data-matomo-mask>
-                    <p id="hardGateEmailHint" class="form-error hard-gate__hint" aria-live="polite"></p>
-                    <label class="check-label" id="hardGateConsentLabel"><input name="marketing_consent" type="checkbox" required aria-describedby="hardGateConsentHint"> <span>Mit der Anforderung meiner Stilrichtung willige ich ein, dass Klas Küchen® mir einen persönlichen Link sowie Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet: nach meiner Bestätigung bis zu vier E-Mails zu meinem Stilprofil innerhalb von sieben Tagen, ausgewählt nach meinen Stilfinder-Angaben (Stil, Zeitraum, Budget), danach den Newsletter in unregelmäßigen Abständen. Ich kann mich jederzeit über den Abmeldelink in jeder E-Mail wieder abmelden. Weitere Hinweise finde ich in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</span></label>
-                    <p id="hardGateConsentHint" class="form-error hard-gate__hint" aria-live="polite"></p>
-                    <button class="primary-button" id="hardGateSubmit" type="submit">Stilrichtung anzeigen</button>
-                    <p id="hardGateError" class="form-error" role="alert"></p>
-                </form>
-                <p class="hard-gate__note">Dein Ergebnis erscheint direkt nach dem Absenden. Den Link zum Weitermachen und die Tipps zu deinem Stil schicken wir dir, sobald du deine Adresse in unserer E-Mail bestätigt hast.</p>
+                <h2 id="hardGateTitle" tabindex="-1">Wir haben dein Stilprofil ermittelt.</h2>
+                <p id="hardGateLead">Aber nur den Stil, noch nicht deine Wünsche: Raum, Licht, Budget und Alltag fehlen.</p>
+                <div class="gate-choice">
+                    <button class="primary-button" id="gateContinueButton" type="button">Weitermachen – Wünsche ergänzen</button>
+                    <button class="secondary-button" id="gateRevealButton" type="button">Stil jetzt anzeigen</button>
+                </div>
+                <div id="saveOfferGateSlot">
+                    <details id="saveOffer" class="save-offer">
+                        <summary>Mit E-Mail kannst du zwischenspeichern und erhältst vier Mails mit Tipps zu deinem Stil.</summary>
+                        <form id="hardGateForm" class="profile-save__form" novalidate>
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($stilfinderCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                            <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+                            <label for="hardGateEmail">E-Mail-Adresse</label>
+                            <input id="hardGateEmail" name="email" type="email" required placeholder="deine@email.de" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="hardGateEmailHint" data-matomo-mask>
+                            <p id="hardGateEmailHint" class="form-error hard-gate__hint" aria-live="polite"></p>
+                            <label class="check-label" id="hardGateConsentLabel"><input name="marketing_consent" type="checkbox" required aria-describedby="hardGateConsentHint"> <span>Mit dem Speichern meines Stilprofils willige ich ein, dass Klas Küchen® mir einen persönlichen Link zum Weitermachen sowie Informationen, Planungstipps und Angebote rund um Küchen und Küchenplanung per E-Mail zusendet: nach meiner Bestätigung bis zu vier E-Mails zu meinem Stilprofil innerhalb von sieben Tagen, ausgewählt nach meinen Stilfinder-Angaben (Stil, Zeitraum, Budget), danach den Newsletter in unregelmäßigen Abständen. Ich kann mich jederzeit über den Abmeldelink in jeder E-Mail wieder abmelden. Weitere Hinweise finde ich in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</span></label>
+                            <p id="hardGateConsentHint" class="form-error hard-gate__hint" aria-live="polite"></p>
+                            <button class="primary-button" id="hardGateSubmit" type="submit">Zwischenspeichern</button>
+                            <p id="hardGateError" class="form-error" role="alert"></p>
+                        </form>
+                        <p class="hard-gate__note">Freiwillig – dein Ergebnis siehst du auch ohne E-Mail. Den Link zum Weitermachen und die Tipps zu deinem Stil schicken wir dir, sobald du deine Adresse in unserer E-Mail bestätigt hast.</p>
+                    </details>
+                </div>
             </div>
             <div id="resultContent" class="hidden">
                 <section class="profile-save hidden" id="profileSave">
+                    <div id="saveOfferResultSlot"></div>
                     <p id="profileSaveSuccess" class="profile-save__success" role="status">Gespeichert. Bitte bestätige noch deine Adresse in der E-Mail, die wir dir gerade geschickt haben. Danach bekommst du den Link zum Weitermachen.</p>
                 </section>
                 <div class="result-header">
@@ -157,7 +166,7 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
                         <span class="eyebrow">Dein Budgetrahmen</span>
                         <h3>Bis 15.000 € ist eine persönliche Planung meist nicht der passende Weg</h3>
                         <p>Ehrlich gesagt: Die Küchen, die Daniel Klas plant und montiert, liegen meist zwischen 20.000 und 40.000 €. Mit einem kleineren Rahmen kommt es vor allem auf klare Prioritäten an – und dabei hilft dir dein Stilprofil oben. Nimm Stilrichtung, Materialwelt und Planungsangaben mit in jedes Angebotsgespräch.</p>
-                        <p>Planungstipps dazu bekommst du per E-Mail, sobald du deine Adresse über den Link in der Bestätigungsmail bestätigt hast.</p>
+                        <p id="budgetNoteMail">Planungstipps dazu bekommst du per E-Mail, sobald du deine Adresse über den Link in der Bestätigungsmail bestätigt hast.</p>
                         <button class="text-button" id="changeBudgetButton" type="button">Dein Budget ist doch flexibler? Angabe ändern</button>
                     </div>
                     <div id="intentCard" class="intent-card hidden">
@@ -189,7 +198,10 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
                                 <label><span class="field-name">Postleitzahl <abbr class="required-mark" title="Pflichtfeld">*</abbr></span><span>des Projekts</span><input name="postal_code" required aria-required="true" pattern="\d{5}" inputmode="numeric" autocomplete="postal-code" maxlength="5" data-matomo-mask></label>
                                 <label class="check-label"><input name="consent" type="checkbox" required aria-required="true"> <span>Ich bin einverstanden, dass Klas Küchen® meine Angaben zur Bearbeitung meiner Anfrage und für passende Informationen und Angebote rund um Küchen und Küchenplanung verarbeitet und Daniel Klas mich per E-Mail und telefonisch zu meinem Küchenprojekt sowie zu passenden Leistungen und Angeboten kontaktiert. Diese Einwilligung kann ich jederzeit mit Wirkung für die Zukunft widerrufen, zum Beispiel per E-Mail an kontakt@kuechen-klas.de. Weitere Hinweise in der <a href="https://kuechen-klas.de/datenschutz/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>. <abbr class="required-mark" title="Pflichtfeld">*</abbr></span></label>
                                 <p id="formError" class="form-error" role="alert"></p>
-                                <button class="primary-button" type="submit">Stilprofil mit dem Tischlermeister besprechen</button>
+                                <div class="consult-actions">
+                                    <button class="primary-button" type="submit">Stilprofil mit dem Tischlermeister besprechen</button>
+                                    <a class="secondary-button hidden" id="consultAppointment" href="/termin/" target="_blank" rel="noopener" data-track="stilfinder_consult_appointment">Termin direkt wählen</a>
+                                </div>
                                 <p class="consult-after">Kostenlos, 15 Minuten am Telefon oder gern per Videocall. Daniel Klas ruft dich persönlich an und stimmt mit dir ab, ob Stil, Raum und Budget zusammenpassen und was der sinnvolle nächste Schritt ist.</p>
                             </form>
                         </div>
@@ -209,6 +221,19 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
             </div>
         </section>
     </div>
+
+    <dialog id="saveDialog" class="save-dialog" aria-labelledby="saveDialogTitle">
+        <div class="save-dialog__head">
+            <h2 id="saveDialogTitle">Stilprofil zwischenspeichern</h2>
+            <button class="save-dialog__close" id="saveDialogClose" type="button" aria-label="Fenster schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <p class="save-dialog__lead">Du bekommst einen Link, mit dem du genau hier weitermachst, und vier Mails mit Tipps zu deinem Stil.</p>
+        <div id="saveOfferDialogSlot"></div>
+        <div id="saveDialogDone" class="hidden">
+            <p class="profile-save__success" role="status">Gespeichert. Bitte bestätige noch deine Adresse in der E-Mail, die wir dir gerade geschickt haben. Danach bekommst du den Link zum Weitermachen.</p>
+            <button class="primary-button" id="saveDialogContinue" type="button">Weiter</button>
+        </div>
+    </dialog>
 
     <footer class="site-footer">
         <div>

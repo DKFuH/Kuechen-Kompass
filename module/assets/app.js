@@ -18,9 +18,7 @@
       visitorId: String(config.visitorId || ''),
       initialState: config.initialState && typeof config.initialState === 'object' ? config.initialState : null,
       styleLinks: normalizeStyleLinks(config.styleLinks),
-      appointmentUrl: normalizeSitePath(config.appointmentUrl),
-      // Splittest-Variante erzwingen: Einbau-Konfiguration oder ?sf_gate=a|b (Abnahme/QA).
-      gateVariant: String(config.gateVariant || new URLSearchParams(window.location.search).get('sf_gate') || '')
+      appointmentUrl: normalizeSitePath(config.appointmentUrl)
     });
     const byId = id => appRoot.querySelector(`#${id}`);
 
@@ -216,20 +214,6 @@
     }
   };
   const styleQuestionIds = ['feeling', 'visual_language', 'palette', 'materials', 'handles'];
-  const gateCopy = {
-    a: {
-      eyebrow: 'Deine Stilrichtung ist bereit',
-      title: 'Stilrichtung speichern und direkt ansehen',
-      lead: 'Trag deine E-Mail-Adresse ein. Nach deiner Bestätigung bekommst du einen persönlichen Link, mit dem du später genau hier weitermachst.',
-      button: 'Stilrichtung anzeigen'
-    },
-    b: {
-      eyebrow: 'Deine Stilrichtung',
-      title: 'Was diesen Stil in deiner Küche ausmacht',
-      lead: 'Trag deine E-Mail-Adresse ein. Dann siehst du, worauf es bei Farben, Materialien und Planung ankommt – und bekommst nach deiner Bestätigung einen persönlichen Link, mit dem du später genau hier weitermachst.',
-      button: 'Stilhinweise anzeigen'
-    }
-  };
   const planningSectionIds = ['space', 'everyday', 'technik', 'framework'];
 
   const state = {
@@ -249,7 +233,7 @@
     gateEmail: '',
     serviceArea: '',
     callbackRequested: false,
-    gateVariant: ''
+    choiceMade: false
   };
 
   state.visitorId = /^[A-Za-z0-9._:-]{8,128}$/.test(String(settings.visitorId || '')) ? String(settings.visitorId) : '';
@@ -276,16 +260,6 @@
     state.resultUnlocked = true;
     state.current = resumeIndex >= 0 ? resumeIndex : 0;
     state.planningFinished = state.current === questions.length - 1 || planningComplete();
-  }
-
-  /* Gate-Splittest (2026-12-13): A = heutiges Gate (Stil verdeckt), B = Stilname und Bild sichtbar,
-     Details gegen E-Mail. Zuteilung je Besuch im Speicher, kein Cookie/Storage. Die Einbauseite kann
-     eine Variante erzwingen (settings.gateVariant, z. B. für Tests); sonst 50/50. */
-  function assignGateVariant() {
-    if (state.gateVariant) return state.gateVariant;
-    const forced = String(settings.gateVariant || '').toLowerCase();
-    state.gateVariant = ['a', 'b'].includes(forced) ? forced : (Math.random() < 0.5 ? 'a' : 'b');
-    return state.gateVariant;
   }
 
   const views = [...appRoot.querySelectorAll('[data-view]')];
@@ -341,7 +315,27 @@
     byId('consultJumpButton').addEventListener('click', jumpToConsultationForm);
     byId('successResultButton').addEventListener('click', showResult);
     byId('leadForm').addEventListener('submit', submitLead);
+    /* Termin-Knopf neben der Anfrage (Entscheidung Daniel 2026-12-16): gleich groß, eigener Weg
+       in den Kalender; die Anfrage mit Rückruf bleibt unverändert. */
+    const consultAppointment = byId('consultAppointment');
+    if (settings.appointmentUrl) {
+      consultAppointment.href = settings.appointmentUrl;
+      consultAppointment.classList.remove('hidden');
+      consultAppointment.addEventListener('click', () => {
+        reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'consult_appointment_click' }, 'step_consult_appointment_click');
+      });
+    }
     byId('leadForm').elements.name.addEventListener('focus', () => reportEmbedEvent('contact_open'));
+    byId('gateContinueButton').addEventListener('click', chooseContinue);
+    byId('gateRevealButton').addEventListener('click', chooseReveal);
+    byId('saveDialogClose').addEventListener('click', () => byId('saveDialog').close());
+    byId('saveDialogContinue').addEventListener('click', () => byId('saveDialog').close());
+    byId('saveDialog').addEventListener('close', restoreSaveOffer);
+    window.addEventListener('kuechen-kompass:open-save', openSaveDialog);
+    byId('saveOffer').addEventListener('toggle', event => {
+      if (!event.currentTarget.open || byId('saveDialog').open) return;
+      reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'save_offer_open' }, 'step_save_offer_open');
+    });
     const gateForm = byId('hardGateForm');
     gateForm.addEventListener('submit', submitHardGate);
     /* Gate funnel micro-steps: each fires once per session so Matomo shows where visitors stop. */
@@ -355,7 +349,7 @@
       setGateHint(email, 'hardGateEmailHint', '');
       byId('hardGateError').textContent = gateForm.elements.marketing_consent.checked
         ? ''
-        : 'Fast geschafft: Setz oben noch das Häkchen, dann siehst du deine Stilrichtung.';
+        : 'Fast geschafft: Setz oben noch das Häkchen, dann speichern wir dein Profil.';
     });
     gateForm.elements.marketing_consent.addEventListener('change', event => {
       if (event.currentTarget.checked) {
@@ -428,8 +422,6 @@
     state.current = 0;
     save();
     reportEmbedEvent('start');
-    const variant = assignGateVariant();
-    reportEmbedEvent('step', { tool_id: 'stilfinder', step: `gate_variant_${variant}` }, `step_gate_variant_${variant}`);
     showView('quiz');
     renderQuestion();
   }
@@ -437,7 +429,9 @@
   function restart() {
     if (!confirm('Möchtest du alle bisherigen Antworten löschen und neu beginnen?')) return;
     cancelAutoAdvance();
-    Object.assign(state, { started: false, current: 0, answers: {}, details: {}, skipped: [], submitted: false, deliveryPending: false, resultUnlocked: false, planningFinished: false, pendingResult: null, gateEmail: '', serviceArea: '' });
+    Object.assign(state, { started: false, current: 0, answers: {}, details: {}, skipped: [], submitted: false, deliveryPending: false, resultUnlocked: false, planningFinished: false, pendingResult: null, gateEmail: '', serviceArea: '', choiceMade: false });
+    byId('saveOfferGateSlot').appendChild(byId('saveOffer'));
+    announceSaveState();
     renderJourney();
     showView('intro');
   }
@@ -668,15 +662,16 @@
       && styleQuestionIds.every(id => (state.answers[id] || []).length > 0);
   }
 
-  /* Hard gate: the style result is shown only against e-mail and marketing consent. Without a save endpoint nothing can be stored, so nothing is locked. */
+  /* Auswahl statt Sperre (Entscheidung Daniel 2026-12-16): Nach den fünf Bildfragen wählt der Besucher,
+     ob er weitermacht oder seinen Stil sofort sieht. Die E-Mail ist nur noch ein freiwilliges Angebot
+     (zwischenspeichern + Tipp-Mails). Ohne Speicher-Endpunkt entfällt die Auswahl. */
   function gateRequired() {
-    return Boolean(settings.progressSaveUrl) && !state.resultUnlocked;
+    return Boolean(settings.progressSaveUrl) && !state.resultUnlocked && !state.choiceMade;
   }
 
   function showHardGate() {
     byId('resultContent').classList.add('hidden');
-    const variant = assignGateVariant();
-    applyGateVariant(variant);
+    byId('saveOfferGateSlot').appendChild(byId('saveOffer'));
     // Unscharfes Stilbild als Vorschau: zeigt, dass das Ergebnis fertig ist, ohne es zu verraten.
     const teaser = byId('hardGateTeaser');
     const pending = state.pendingResult;
@@ -691,28 +686,57 @@
     byId('hardGate').classList.remove('hidden');
     byId('hardGateError').textContent = '';
     reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_shown' }, 'step_result_gate_shown');
-    reportEmbedEvent('step', { tool_id: 'stilfinder', step: `result_gate_shown_${variant}` }, `step_result_gate_shown_${variant}`);
     scrollToModule();
   }
 
-  /* Variante B zeigt Stilname und scharfes Bild schon am Gate; Stilanteile, Hinweise,
-     Moodboard und Fortsetzungslink bleiben hinter der E-Mail. Texte vorläufig (GPT-Freigabe offen). */
-  function applyGateVariant(variant) {
-    const gate = byId('hardGate');
-    const styleName = byId('hardGateStyleName');
-    const pending = state.pendingResult;
-    const revealed = variant === 'b' && pending && styleCopy[pending.primary];
-    gate.classList.toggle('is-variant-b', Boolean(revealed));
-    gate.dataset.variant = variant;
-    if (styleName) {
-      styleName.textContent = revealed ? styleCopy[pending.primary].label : '';
-      styleName.classList.toggle('hidden', !revealed);
-    }
-    const copy = revealed ? gateCopy.b : gateCopy.a;
-    byId('hardGateEyebrow').textContent = copy.eyebrow;
-    byId('hardGateTitle').textContent = copy.title;
-    byId('hardGateLead').textContent = copy.lead;
-    byId('hardGateSubmit').textContent = copy.button;
+  /* Mitlaufender Speichern-Knopf in der Fokusleiste (stilfinder-focus.js): erst nach der Auswahl,
+     weil dann der Stil feststeht, und nur bis gespeichert ist. */
+  function saveAvailable() {
+    return Boolean(settings.progressSaveUrl) && !state.resultUnlocked && state.choiceMade && !state.submitted;
+  }
+
+  function announceSaveState() {
+    window.dispatchEvent(new CustomEvent('kuechen-kompass:save-state', { detail: { available: saveAvailable() } }));
+  }
+
+  function openSaveDialog() {
+    const dialog = byId('saveDialog');
+    if (!saveAvailable() || dialog.open) return;
+    byId('saveOfferDialogSlot').appendChild(byId('saveOffer'));
+    byId('saveOffer').open = true;
+    byId('saveOfferDialogSlot').classList.remove('hidden');
+    byId('saveDialogDone').classList.add('hidden');
+    byId('hardGateError').textContent = '';
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'save_sticky_open' }, 'step_save_sticky_open');
+    byId('hardGateEmail').focus();
+  }
+
+  /* Nach dem Schließen gehört das Formular wieder an seinen Platz im Ergebnis (oder unsichtbar an die Auswahl). */
+  function restoreSaveOffer() {
+    byId('saveOffer').open = false;
+    const resultVisible = !appRoot.querySelector('[data-view="result"]').classList.contains('hidden')
+      && !byId('resultContent').classList.contains('hidden');
+    if (resultVisible) renderProfileSave();
+    else byId('saveOfferGateSlot').appendChild(byId('saveOffer'));
+  }
+
+  function chooseContinue() {
+    state.choiceMade = true;
+    announceSaveState();
+    byId('hardGate').classList.add('hidden');
+    reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'gate_choice_continue' }, 'step_gate_choice_continue');
+    showView('quiz');
+    continuePlanning();
+    scrollToModule();
+  }
+
+  function chooseReveal() {
+    state.choiceMade = true;
+    announceSaveState();
+    byId('hardGate').classList.add('hidden');
+    reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'gate_choice_reveal' }, 'step_gate_choice_reveal');
+    showResult();
   }
 
   /* Eigene, sichtbare Hinweise statt Browser-Fehlerblase: Im Instagram-/Facebook-
@@ -742,8 +766,8 @@
       return '';
     }
     byId('hardGateError').textContent = emailMessage
-      ? 'Fast geschafft: Trag oben deine E-Mail-Adresse ein, dann siehst du deine Stilrichtung.'
-      : 'Fast geschafft: Setz oben noch das Häkchen, dann siehst du deine Stilrichtung.';
+      ? 'Fast geschafft: Trag oben deine E-Mail-Adresse ein, dann speichern wir dein Profil.'
+      : 'Fast geschafft: Setz oben noch das Häkchen, dann speichern wir dein Profil.';
     const target = emailMessage ? email : consentLabel || consent;
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (emailMessage) email.focus({ preventScroll: true });
@@ -782,7 +806,6 @@
           details: state.details,
           skipped: state.skipped,
           result_primary: result.primary,
-          gate_variant: state.gateVariant,
           source: state.source,
           campaign: state.campaign,
           visitor_id: state.visitorId
@@ -790,17 +813,26 @@
       });
       const body = await response.json().catch(() => ({ ok: false }));
       if (response.ok && body.ok) {
+        const fromDialog = byId('saveDialog').open;
         state.resultUnlocked = true;
+        state.choiceMade = true;
         state.gateEmail = email;
-        byId('hardGate').classList.add('hidden');
+        announceSaveState();
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_gate_passed' }, 'step_result_gate_passed');
-        if (state.gateVariant) {
-          reportEmbedEvent('step', { tool_id: 'stilfinder', step: `result_gate_passed_${state.gateVariant}` }, `step_result_gate_passed_${state.gateVariant}`);
-        }
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'mailserie_optin' }, 'step_mailserie_optin');
         reportEmbedEvent('progress_save', { result: result.primary, event_id: body.request_id });
-        revealResult(result);
-        scrollToModule();
+        if (fromDialog) {
+          // Aus der Leiste gespeichert: Bestätigung im Fenster, der Besucher bleibt, wo er war.
+          byId('saveOfferDialogSlot').classList.add('hidden');
+          byId('saveDialogDone').classList.remove('hidden');
+          byId('saveDialogContinue').focus();
+          if (!byId('resultContent').classList.contains('hidden')) revealResult(result);
+        } else {
+          byId('saveOffer').open = false;
+          byId('hardGate').classList.add('hidden');
+          revealResult(result);
+          scrollToModule();
+        }
       } else {
         error.textContent = body && body.message ? body.message : 'Das Profil konnte gerade nicht gespeichert werden. Bitte versuche es noch einmal.';
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'result_save_failed' }, 'step_result_save_failed');
@@ -847,9 +879,19 @@
     renderProfileSave();
   }
 
-  /* Saving happens at the gate; afterwards the result only confirms that the link was sent. Hidden on resume (no gateEmail): that visitor has already confirmed. */
+  /* Ohne Speicherung zeigt das Ergebnis das freiwillige Speicherangebot (derselbe Formularknoten wie
+     an der Auswahl, damit es nur ein Formular gibt). Nach dem Speichern nur die Bestätigung; beim
+     Fortsetzungslink (resultUnlocked ohne gateEmail) hat der Besucher schon bestätigt. */
   function renderProfileSave() {
-    byId('profileSave').classList.toggle('hidden', !state.resultUnlocked || !state.gateEmail || profileComplete());
+    const offer = Boolean(settings.progressSaveUrl) && !state.resultUnlocked;
+    const confirmed = state.resultUnlocked && Boolean(state.gateEmail);
+    if (offer) byId('saveOfferResultSlot').appendChild(byId('saveOffer'));
+    byId('saveOfferResultSlot').classList.toggle('hidden', !offer);
+    byId('profileSaveSuccess').classList.toggle('hidden', !confirmed);
+    byId('profileSave').classList.toggle('hidden', !offer && !confirmed);
+    byId('budgetNoteMail').textContent = state.resultUnlocked
+      ? 'Planungstipps dazu bekommst du per E-Mail, sobald du deine Adresse über den Link in der Bestätigungsmail bestätigt hast.'
+      : 'Planungstipps dazu bekommst du per E-Mail, wenn du dein Profil oben zwischenspeicherst.';
   }
 
   /* Bis 15.000 € bietet das Ergebnis kein Erstgespräch an (Entscheidung Daniel 2026-11-15);
@@ -903,7 +945,8 @@
 
   /* Keep the resume link on the same record, but advance it to the completed profile. */
   async function syncCompletedProgress() {
-    if (!settings.progressSaveUrl || completedProgressSynced || completedProgressSyncInFlight) return;
+    // Ohne gespeichertes Profil (E-Mail freiwillig) gibt es keinen Datensatz zum Aktualisieren.
+    if (!settings.progressSaveUrl || !state.resultUnlocked || completedProgressSynced || completedProgressSyncInFlight) return;
     completedProgressSyncInFlight = true;
     const result = state.pendingResult || calculateResult();
     try {
@@ -1461,6 +1504,7 @@
         : { ok: false, message: 'Der Server hat unerwartet geantwortet. Bitte versuche es später erneut.' };
       if (!response.ok || !body.ok) throw new Error(body.message || 'Übermittlung fehlgeschlagen.');
       state.submitted = true;
+      announceSaveState();
       state.callbackRequested = callbackRequested;
       state.deliveryPending = body.delivery_pending === true;
       state.serviceArea = ['core', 'outside'].includes(body.service_area) ? body.service_area : '';
