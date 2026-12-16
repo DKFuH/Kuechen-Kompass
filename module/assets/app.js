@@ -319,9 +319,10 @@
        in den Kalender; die Anfrage mit Rückruf bleibt unverändert. */
     const consultAppointment = byId('consultAppointment');
     if (settings.appointmentUrl) {
-      consultAppointment.href = settings.appointmentUrl;
+      consultAppointment.href = appointmentLink();
       consultAppointment.classList.remove('hidden');
       consultAppointment.addEventListener('click', () => {
+        handOverProfileToAppointment();
         reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'consult_appointment_click' }, 'step_consult_appointment_click');
       });
     }
@@ -1392,6 +1393,59 @@
       .map(opt => `<div class="mood-chip" style="--chip:${opt.swatch};${moodTilt(opt.id)}"><span>${escapeHtml(opt.label)}</span></div>`).join('');
   }
 
+  /* Übergabe an die Terminbuchung (Daniel 2026-12-16: „Profil muss auch an Termin weitergegeben
+     werden“). Der Text landet vorbelegt und editierbar im Feld „Projekt / Anliegen“ des Kalenders.
+     Transport über localStorage statt URL, damit das Profil weder in Server-Logs noch in Matomo-URLs
+     steht; die Terminseite liest den Eintrag nur innerhalb weniger Stunden und löscht ihn nach der Buchung. */
+  const APPOINTMENT_PROFILE_KEY = 'klas-termin-stilprofil';
+  const appointmentLabels = {
+    palette: 'Farbwelt', materials: 'Materialien', handles: 'Griffe', room_concept: 'Raum',
+    kitchen_shape: 'Anordnung', household: 'Alltag', appliances: 'Geräte', lighting: 'Licht',
+    project_time: 'Zeitraum', budget: 'Budget'
+  };
+
+  function appointmentLink() {
+    try {
+      const url = new URL(settings.appointmentUrl, window.location.href);
+      if (!url.searchParams.has('termin')) url.searchParams.set('termin', 'erstgespraech');
+      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : url.toString();
+    } catch (_error) {
+      return settings.appointmentUrl;
+    }
+  }
+
+  function appointmentProfileText() {
+    const lines = [];
+    if (state.answers.visual_language && state.answers.visual_language.length) {
+      lines.push(`Stilprofil aus dem Stilfinder: ${calculateResult().title}`);
+    }
+    Object.entries(appointmentLabels).forEach(([id, label]) => {
+      const q = questions.find(item => item.id === id);
+      if (!q) return;
+      const parts = [];
+      if (q.type !== 'text') {
+        (state.answers[id] || []).forEach(optId => {
+          const text = q.options.find(o => o.id === optId)?.label;
+          if (text) parts.push(text);
+        });
+      }
+      const detail = String(state.details[id] || '').trim();
+      if (detail) parts.push(detail.slice(0, 200));
+      if (parts.length) lines.push(`${label}: ${parts.join(', ')}`);
+    });
+    return lines.join('\n').slice(0, 1800);
+  }
+
+  function handOverProfileToAppointment() {
+    const text = appointmentProfileText();
+    if (!text) return;
+    try {
+      window.localStorage.setItem(APPOINTMENT_PROFILE_KEY, JSON.stringify({ text, ts: Date.now() }));
+    } catch (_error) {
+      /* Speicher gesperrt (z. B. privater Modus): Termin geht trotzdem, nur ohne Vorbelegung. */
+    }
+  }
+
   function renderPlanningSummary() {
     const ids = ['room_concept', 'kitchen_shape', 'household', 'appliances', 'lighting', 'project_time', 'budget'];
     const rows = [];
@@ -1540,7 +1594,8 @@
     if (state.serviceArea === 'core') {
       message.textContent = `Daniel Klas sieht sich dein Stilprofil an und meldet sich ${channel}, um das Erstgespräch abzustimmen. Wenn du schneller sein möchtest, wähl direkt einen Termin.`;
       if (settings.appointmentUrl) {
-        appointment.href = settings.appointmentUrl;
+        appointment.href = appointmentLink();
+        appointment.onclick = handOverProfileToAppointment;
         appointment.classList.remove('hidden');
       }
       return;
