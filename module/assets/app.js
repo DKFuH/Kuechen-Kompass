@@ -1517,7 +1517,7 @@
     const phone = form.elements.phone.value.trim();
     const callbackRequested = phone !== '';
     if (callbackRequested && !/^\+?[0-9 ()/.-]{7,60}$/.test(phone)) {
-      error.textContent = 'Bitte prüfe deine Telefonnummer oder lass das Feld leer.';
+      error.textContent = 'Bitte prüfe deine Telefonnummer, zum Beispiel 06543 123456. Wir brauchen sie für den persönlichen Rückruf.';
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'lead_form_invalid_phone' }, 'step_lead_form_invalid_phone');
       form.elements.phone.focus();
       return;
