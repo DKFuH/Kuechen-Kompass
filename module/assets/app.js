@@ -1447,7 +1447,11 @@
   function appointmentLink() {
     try {
       const url = new URL(settings.appointmentUrl, window.location.href);
-      if (!url.searchParams.has('termin')) url.searchParams.set('termin', 'erstgespraech');
+      const directBookingKeys = ['Erstgespraech', 'Studiotermin', 'StudioterminKurz', 'VorOrtTermin', 'OnlineTermin'];
+      if (!url.searchParams.has('termin') && !directBookingKeys.some(key => url.searchParams.has(key))) {
+        const existingQuery = url.search.slice(1);
+        url.search = '?' + [existingQuery, 'Erstgespraech'].filter(Boolean).join('&');
+      }
       return url.origin === window.location.origin ? url.pathname + url.search + url.hash : url.toString();
     } catch (_error) {
       return settings.appointmentUrl;
