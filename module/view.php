@@ -88,14 +88,6 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
                 </div>
             </div>
             <div id="resultContent" class="hidden">
-                <section class="profile-save hidden" id="profileSave">
-                    <div id="saveOfferResultSlot"></div>
-                    <div id="profileSaveDone" class="profile-save__done">
-                        <p id="profileSaveSuccess" class="profile-save__success" role="status"></p>
-                        <button class="secondary-button hidden" id="profileResendButton" type="button">Vollständiges Profil als PDF senden</button>
-                        <p id="profileResendError" class="form-error" role="alert"></p>
-                    </div>
-                </section>
                 <div class="result-header">
                     <div>
                         <span class="eyebrow" id="resultEyebrow">Deine erste Stilrichtung</span>
@@ -160,6 +152,14 @@ $stilfinderProofHtml = isset($stilfinderProofHtml) ? (string) $stilfinderProofHt
                     <div id="planningGrid" class="planning-grid"></div>
                 </div>
                 </div>
+                <section class="profile-save hidden" id="profileSave">
+                    <div id="saveOfferResultSlot"></div>
+                    <div id="profileSaveDone" class="profile-save__done">
+                        <p id="profileSaveSuccess" class="profile-save__success" role="status"></p>
+                        <button class="secondary-button hidden" id="profileResendButton" type="button">Vollständiges Profil als PDF senden</button>
+                        <p id="profileResendError" class="form-error" role="alert"></p>
+                    </div>
+                </section>
                 <div class="result-consult-bar hidden" id="consultBar">
                     <button class="primary-button" id="consultJumpButton" type="button">Stilprofil besprechen</button>
                     <span>Kostenlos · 15 Min. · Telefon oder Video</span>

@@ -269,6 +269,11 @@
 .kk-stilfinder .save-offer > summary:focus-visible { outline: 3px solid var(--accent-glow); outline-offset: 4px; border-radius: var(--radius-md); }
 .kk-stilfinder .save-offer .profile-save__form { margin-top: 14px; }
 .kk-stilfinder .profile-save .save-offer { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Am Ende des Ergebnisses: fest offen, die Zeile ist Überschrift statt Aufklapp-Schalter. */
+.kk-stilfinder #resultContent > .profile-save { margin: 32px 0; }
+.kk-stilfinder .profile-save .save-offer > summary { display: block; cursor: default; padding: 0; min-height: 0; font-size: 20px; font-weight: 700; }
+.kk-stilfinder .profile-save .save-offer > summary::before { content: none; }
+.kk-stilfinder .save-offer .profile-save__form > .form-error:empty { min-height: 0; }
 .kk-stilfinder .save-dialog { inset: 0; margin: auto; width: min(100% - 24px, 520px); max-height: calc(100dvh - 24px); padding: 22px 22px 24px; border: 0; border-radius: var(--radius-xl); background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(43, 33, 24, .55); overflow-y: auto; }
 .kk-stilfinder .save-dialog::backdrop { background: rgba(31, 41, 55, .45); }
 .kk-stilfinder .save-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -415,7 +420,7 @@
     .kk-stilfinder #resultContent:not(.hidden) { display: flex; flex-direction: column; }
     .kk-stilfinder #resultContent > * { order: 3; }
     .kk-stilfinder #resultContent > .result-header { order: 1; }
-    .kk-stilfinder #resultContent > .profile-save { order: 0; margin: 0 0 14px; }
+    .kk-stilfinder #resultContent > .profile-save { margin: 18px 0 0; }
     .kk-stilfinder #resultContent.is-preview > .result-image { order: 2; margin: 18px 0 0; aspect-ratio: 16 / 9; }
     .kk-stilfinder #resultContent.is-preview > .decision-card { order: 3; margin: 18px 0 0; }
     .kk-stilfinder #resultContent:not(.is-preview) > .result-image { order: 2; margin: 18px 0 0; }

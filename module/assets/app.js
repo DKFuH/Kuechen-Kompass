@@ -336,8 +336,14 @@
     byId('saveDialogContinue').addEventListener('click', () => byId('saveDialog').close());
     byId('saveDialog').addEventListener('close', restoreSaveOffer);
     window.addEventListener('kuechen-kompass:open-save', openSaveDialog);
+    // Im Ergebnis steht das PDF-Angebot fest aufgeklappt (Daniel 18.12.): die Zeile ist dort Überschrift, kein Schalter.
+    byId('saveOffer').querySelector('summary').addEventListener('click', event => {
+      if (byId('saveOffer').parentElement === byId('saveOfferResultSlot')) event.preventDefault();
+    });
     byId('saveOffer').addEventListener('toggle', event => {
+      // Nur das Aufklappen am Auswahl-Bildschirm ist eine Besucherhandlung; im Ergebnis öffnet das Skript.
       if (!event.currentTarget.open || byId('saveDialog').open) return;
+      if (event.currentTarget.parentElement !== byId('saveOfferGateSlot')) return;
       reportEmbedEvent('step', { tool_id: 'stilfinder', step: 'save_offer_open' }, 'step_save_offer_open');
     });
     const gateForm = byId('hardGateForm');
@@ -922,7 +928,10 @@
     const offer = Boolean(settings.progressSaveUrl) && !state.resultUnlocked;
     const confirmed = state.resultUnlocked && Boolean(state.gateEmail);
     const resend = confirmed && state.pdfPartial && profileComplete();
-    if (offer) byId('saveOfferResultSlot').appendChild(byId('saveOffer'));
+    if (offer) {
+      byId('saveOfferResultSlot').appendChild(byId('saveOffer'));
+      byId('saveOffer').open = true;
+    }
     byId('saveOfferResultSlot').classList.toggle('hidden', !offer);
     byId('profileSaveDone').classList.toggle('hidden', !confirmed);
     byId('profileSaveSuccess').textContent = resend
